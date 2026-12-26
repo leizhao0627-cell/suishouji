@@ -1,0 +1,311 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>随手记</title>
+<meta name="description" content="随手记：打开就能写、能录音的便签，内容只存在你自己的手机里。">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#ffd93b" media="(prefers-color-scheme:light)">
+<meta name="theme-color" content="#3a3000" media="(prefers-color-scheme:dark)">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="随手记">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" href="icon-192.png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd93b,#3a3000);--paper:light-dark(#fffdf0,#544700);--ink:light-dark(#221c00,#fff3b8);--soft:light-dark(#5f4f00,#dcc978);--line:light-dark(#dcb400,#665700);--hot:light-dark(#c42a18,#ffb09f)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.5 -apple-system,"PingFang SC","Hiragino Sans GB","Noto Sans SC","Microsoft YaHei",sans-serif;overflow-x:clip}
+main{max-width:640px;margin:0 auto;padding:calc(12px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom))}
+button{font:inherit;color:inherit;background:none;border:0;padding:0;width:44px;height:44px;display:grid;place-items:center;cursor:pointer;border-radius:50%;flex:none}
+svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+textarea,input{font:inherit;color:inherit;background:none;border:0;outline:0;width:100%}
+textarea{resize:none;display:block}
+::placeholder{color:var(--soft);opacity:1}
+:focus-visible{outline:3px solid var(--ink);outline-offset:2px}
+textarea:focus-visible,input:focus-visible{outline:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<main>
+<style>
+header{display:flex;align-items:center;height:48px}
+h1{font-size:24px;line-height:1.1;margin:0;flex:1}
+#install{background:var(--ink);color:var(--bg);border-radius:12px;padding:12px 16px;margin:0 0 10px;font-size:16px}
+#find{background:var(--paper);border-radius:12px;padding:0 6px 0 14px;display:flex;align-items:center;margin-bottom:10px}
+#find input{height:46px}
+#pad{background:var(--paper);border-radius:4px 4px 28px 4px;padding:18px 18px 12px;box-shadow:0 8px 0 -3px var(--line)}
+#pad:focus-within{box-shadow:0 8px 0 -3px var(--line),0 0 0 3px var(--ink)}
+#draft{font-size:22px;line-height:1.45;min-height:128px;max-height:45vh}
+#pad div{display:flex;align-items:center;justify-content:space-between;gap:12px}
+#state{font-size:14px;color:var(--soft)}
+#state.bad{color:var(--hot);font-weight:600}
+#save{width:60px;height:60px;background:var(--ink);color:var(--bg)}
+#save:disabled{opacity:.3;cursor:default}
+#state{flex:1}
+#mic{width:60px;height:60px;border:2.5px solid var(--ink)}
+#mic svg{width:28px;height:28px}
+#drop{width:60px;height:60px}
+#live{margin:0;min-height:128px;display:flex;align-items:center;justify-content:center;gap:16px;font-size:52px;line-height:1;font-variant-numeric:tabular-nums}
+#live i{width:20px;height:20px;border-radius:50%;background:var(--hot);animation:beat 1.2s infinite}
+@keyframes beat{50%{opacity:.25}}
+#save svg{width:30px;height:30px;stroke-width:2.6}
+</style>
+<header>
+<h1>随手记</h1>
+<button id="bak" aria-label="备份" title="备份"><svg viewBox="0 0 24 24"><path d="M4 4h16v5H4zM5.5 9v11h13V9M10 13h4"/></svg></button>
+<button id="look" aria-label="搜索" title="搜索" aria-expanded="false"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></svg></button>
+</header>
+<p id="install" hidden>先点 Safari 的「分享」→「添加到主屏幕」，再从桌面图标打开来记。在这里记的，不会带到桌面图标里。</p>
+<div id="find" hidden><input id="q" type="text" placeholder="找一找" aria-label="搜索" enterkeyhint="search"><button id="unlook" aria-label="关闭搜索"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+<section id="pad">
+<textarea id="draft" placeholder="想到什么，先记下来" aria-label="记一条" maxlength="20000"></textarea>
+<p id="live" hidden><i></i><span id="clock" role="timer">0:00</span></p>
+<div><span id="state" role="status">正在打开…</span><button id="mic" aria-label="录音" title="录音"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="drop" aria-label="这段不要了" title="这段不要了" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button id="save" aria-label="记下" title="记下" disabled><svg viewBox="0 0 24 24"><path d="M5 12.5l5 5L19.5 7"/></svg></button></div>
+</section>
+
+<style>
+h2{font-size:15px;margin:28px 0 2px;color:var(--soft);font-weight:600}
+ul{list-style:none;margin:0;padding:0}
+li{display:flex;align-items:flex-start;border-bottom:1px solid var(--line);margin-left:-10px}
+li .tick::before{content:"";width:24px;height:24px;border:2.5px solid var(--ink);border-radius:50%}
+li.done .tick::before{background:var(--ink);box-shadow:inset 0 0 0 4px var(--bg)}
+li .txt{flex:1;width:auto;height:auto;min-height:44px;display:block;text-align:start;border-radius:6px;padding:9px 0;white-space:pre-wrap;overflow-wrap:anywhere}
+li.done .txt{text-decoration:line-through;color:var(--soft)}
+li .play{width:auto;height:36px;margin:4px 10px 4px 0;padding:0 14px 0 9px;border-radius:18px;background:var(--ink);color:var(--bg);display:flex;align-items:center;gap:5px;font-size:15px;font-variant-numeric:tabular-nums}
+li .play svg{width:18px;height:18px;fill:currentColor;stroke:none}
+li time{font-size:13px;color:var(--soft);padding:12px 0 0 10px;flex:none;font-variant-numeric:tabular-nums}
+#empty{margin:36px 0;color:var(--soft)}
+summary{cursor:pointer;font-size:15px;font-weight:600;color:var(--soft);padding:24px 0 10px}
+</style>
+<div id="list"></div>
+<p id="empty" hidden></p>
+<details id="past" hidden><summary id="pastn"></summary><ul id="donelist"></ul></details>
+</main>
+
+<style>
+dialog{border:0;padding:16px 18px 12px;width:min(600px,calc(100% - 24px));margin:12vh auto auto;background:var(--paper);color:var(--ink);border-radius:4px 4px 28px 4px}
+dialog::backdrop{background:#0009}
+#edit{font-size:20px;min-height:150px;max-height:45vh}
+dialog div{display:flex;justify-content:space-between;align-items:center;margin-top:8px}
+#ok{width:56px;height:56px;background:var(--ink);color:var(--bg)}
+#toast{position:fixed;left:50%;translate:-50% 0;bottom:max(20px,env(safe-area-inset-bottom));background:var(--ink);color:var(--bg);border-radius:28px;padding:4px 8px 4px 20px;min-height:52px;display:flex;align-items:center;gap:8px;width:max-content;max-width:calc(100% - 32px)}
+#toast button:focus-visible{outline-color:var(--bg)}
+</style>
+<dialog id="sheet" aria-label="修改">
+<textarea id="edit" aria-label="修改内容" maxlength="20000"></textarea>
+<div><button id="del" aria-label="删除" title="删除"><svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button>
+<button id="cancel" aria-label="不改了" title="不改了"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button>
+<button id="ok" aria-label="改好了" title="改好了"><svg viewBox="0 0 24 24"><path d="M5 12.5l5 5L19.5 7"/></svg></button></div>
+</dialog>
+<style>
+#box p{margin:0 0 12px;font-size:16px}
+#box div{justify-content:space-around;margin:0}
+#box div button{width:88px;height:84px;border-radius:12px;font-size:14px;align-content:center;gap:4px}
+</style>
+<dialog id="box" aria-label="备份">
+<p id="when"></p>
+<div><button id="out"><svg viewBox="0 0 24 24"><path d="M12 15V4M8 8l4-4 4 4M5 13v7h14v-7"/></svg>存出去</button>
+<button id="in"><svg viewBox="0 0 24 24"><path d="M12 4v11M8 11l4 4 4-4M5 13v7h14v-7"/></svg>找回来</button>
+<button id="shut" aria-label="关闭"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg>关闭</button></div>
+<input id="file" type="file" accept=".json,application/json" hidden>
+</dialog>
+<div id="toast" role="status" hidden><span id="msg"></span><button id="undo" aria-label="撤销" title="撤销"><svg viewBox="0 0 24 24"><path d="M9 14 4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3"/></svg></button></div>
+<audio id="audio" hidden></audio>
+
+<script>
+{
+const $=i=>document.getElementById(i),pad=n=>String(n).padStart(2,'0');
+const ls={get(k){try{return localStorage.getItem(k)||''}catch{return''}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+const mmss=s=>{s=Math.max(0,Math.round(+s||0));return Math.floor(s/60)+':'+pad(s%60)};
+const newId=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+// Everything lives in IndexedDB on this phone: notes {id,text,at,done,rec?}, clips {id,buf,type}.
+let dbp=null;
+const open=()=>dbp??=new Promise((ok,no)=>{
+  const o=indexedDB.open('suishouji-web',1);
+  o.onupgradeneeded=()=>{o.result.createObjectStore('notes',{keyPath:'id'});o.result.createObjectStore('clips',{keyPath:'id'})};
+  o.onsuccess=()=>{o.result.onclose=()=>dbp=null;ok(o.result)};o.onerror=()=>{dbp=null;no(o.error)};
+});
+const tx=async(mode,fn)=>{
+  const go=async()=>{const t=(await open()).transaction(['notes','clips'],mode);return new Promise((ok,no)=>{const q=fn(t.objectStore('notes'),t.objectStore('clips'));t.oncomplete=()=>ok(q?.result);t.onabort=t.onerror=()=>no(t.error)})};
+  try{return await go()}catch(e){if(e?.name!=='InvalidStateError')throw e;dbp=null;return go()}
+};
+let notes=[],ready=false,broken=false,rec=null,playing=null,editing=null,undoFn=null,toastT;
+const urls={};
+const dayKey=d=>d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();
+const dayName=d=>{
+  const n=new Date(),y=new Date(n.getFullYear(),n.getMonth(),n.getDate()-1);
+  if(dayKey(d)===dayKey(n))return'今天';
+  if(dayKey(d)===dayKey(y))return'昨天';
+  return(d.getFullYear()===n.getFullYear()?'':d.getFullYear()+'年')+(d.getMonth()+1)+'月'+d.getDate()+'日 周'+'日一二三四五六'[d.getDay()];
+};
+const sort=()=>notes.sort((a,b)=>a.at<b.at?1:-1);
+function toast(m,fn){
+  clearTimeout(toastT);undoFn=fn||null;$('msg').textContent=m;$('undo').hidden=!fn;
+  $('toast').hidden=false;toastT=setTimeout(()=>{$('toast').hidden=true},fn?6000:3500);
+}
+async function save(n,clip){
+  try{await tx('readwrite',(a,c)=>{if(clip)c.put(clip);a.put(n)})}
+  catch{toast('没存上，再试一次');return false}
+  notes=notes.filter(x=>x.id!==n.id).concat(n);sort();render();return true;
+}
+async function remove(n){
+  let clip;
+  try{if(n.rec)clip=await tx('readonly',(a,c)=>c.get(n.id));await tx('readwrite',(a,c)=>{a.delete(n.id);c.delete(n.id)})}
+  catch{return toast('没删掉，再试一次')}
+  if(playing===n.id){$('audio').pause();playing=null}
+  notes=notes.filter(x=>x.id!==n.id);render();toast('删掉了',()=>save(n,clip));
+}
+function row(n){
+  const li=document.createElement('li'),t=document.createElement('button'),x=document.createElement('button'),tm=document.createElement('time'),d=new Date(n.at);
+  li.className=n.done?'done':'';
+  t.className='tick';t.setAttribute('aria-label',n.done?'放回去':'办完了');
+  t.onclick=async()=>{if(await save({...n,done:!n.done}))toast(n.done?'放回去了':'办完了',()=>save(n))};
+  x.className='txt';x.textContent=n.text||'录音';
+  x.onclick=()=>{editing=n.id;$('edit').value=n.text;$('edit').placeholder=n.rec?'给这段录音加几个字':'';$('sheet').showModal()};
+  tm.textContent=isNaN(d)?'':pad(d.getHours())+':'+pad(d.getMinutes());
+  li.append(t);
+  if(n.rec){
+    const b=document.createElement('button'),on=playing===n.id;
+    b.className='play';b.setAttribute('aria-label',on?'停':'听录音');
+    b.innerHTML=on?'<svg viewBox="0 0 24 24"><rect x="5" y="5" width="14" height="14" rx="2"/></svg>':'<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>';
+    b.append(mmss(n.rec.secs));b.onclick=()=>play(n);li.append(b);
+  }
+  li.append(x,tm);return li;
+}
+function render(){
+  const q=$('find').hidden?'':$('q').value.trim().toLowerCase();
+  const hit=notes.filter(n=>!q||(n.text+(n.rec?' 录音':'')).toLowerCase().includes(q)),left=hit.filter(n=>!n.done),done=hit.filter(n=>n.done);
+  const box=document.createDocumentFragment();let last='',ul;
+  for(const n of left){
+    const d=new Date(n.at),k=dayKey(d);
+    if(k!==last){last=k;const h=document.createElement('h2');h.textContent=isNaN(d)?'':dayName(d);ul=document.createElement('ul');box.append(h,ul)}
+    ul.append(row(n));
+  }
+  $('list').replaceChildren(box);
+  $('donelist').replaceChildren(...done.map(row));
+  $('past').hidden=!done.length;$('pastn').textContent='办完的 '+done.length;
+  if(q&&done.length)$('past').open=true;
+  $('empty').hidden=!!left.length||!ready;
+  $('empty').textContent=q?(done.length?'':'没找到'):notes.length?'都办完了':'还没有记东西';
+  if(!rec){
+    const c=notes.filter(n=>!n.done).length;
+    $('state').className=broken?'bad':'';
+    $('state').textContent=broken?'这个浏览器存不了东西，别在无痕窗口里用':c?'还有 '+c+' 条没办':'';
+  }
+}
+async function play(n){
+  const a=$('audio');
+  if(playing===n.id){a.pause();playing=null;return render()}
+  a.pause();playing=null;
+  if(!urls[n.id]){
+    const c=await tx('readonly',(x,c)=>c.get(n.id)).catch(()=>null);
+    if(!c)return toast('这段录音找不到了');
+    urls[n.id]=URL.createObjectURL(new Blob([c.buf],{type:/^audio\//.test(c.type)?c.type:'audio/mp4'}));
+  }
+  a.src=urls[n.id];playing=n.id;render();
+  a.play().catch(e=>{if(playing===n.id)playing=null;render();if(e.name==='NotAllowedError')toast('好了，再点一下就能听');else if(e.name!=='AbortError')toast('这台设备放不了这段')});
+}
+const recUI=on=>{
+  $('draft').hidden=$('mic').hidden=on;$('live').hidden=$('drop').hidden=!on;
+  if(on){$('state').className='';$('state').textContent='正在录'}
+  $('save').disabled=!on&&!$('draft').value.trim();
+};
+async function startRec(){
+  if(rec||$('mic').disabled)return;
+  $('mic').disabled=true;$('audio').pause();playing=null;
+  let stream;
+  try{
+    stream=await navigator.mediaDevices.getUserMedia({audio:true});
+    const type=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
+    const m=new MediaRecorder(stream,{...(type&&{mimeType:type}),audioBitsPerSecond:32000}),me={m,parts:[],t0:Date.now(),keep:true};
+    m.ondataavailable=e=>{if(e.data.size)me.parts.push(e.data)};
+    m.onstop=()=>finish(me,stream);
+    stream.getTracks()[0].onended=()=>stopRec(true);
+    m.start(1000);rec=me;$('clock').textContent='0:00';recUI(true);
+    me.tick=setInterval(()=>{const s=(Date.now()-me.t0)/1000;$('clock').textContent=mmss(Math.floor(s));if(s>=1800)stopRec(true)},250);
+    navigator.wakeLock?.request('screen').then(l=>{if(rec===me)me.lock=l;else l.release()}).catch(()=>{});
+  }catch(e){
+    stream?.getTracks().forEach(t=>t.stop());
+    toast(e.name==='NotFoundError'?'没找到麦克风':e.name==='NotAllowedError'?'没有麦克风权限，请允许后再点一次':'这里录不了音');
+  }
+  $('mic').disabled=false;
+}
+function stopRec(keep){if(!rec)return;rec.keep=keep;rec.secs??=(Date.now()-rec.t0)/1000;clearInterval(rec.tick);if(rec.m.state!=='inactive')rec.m.stop()}
+async function finish(me,stream){
+  clearInterval(me.tick);stream.getTracks().forEach(t=>t.stop());me.lock?.release().catch(()=>{});
+  if(rec===me)rec=null;
+  recUI(false);render();
+  if(!me.keep)return;
+  const blob=new Blob(me.parts,{type:me.m.mimeType||me.parts[0]?.type||'audio/mp4'});
+  if(!blob.size)return toast('没录到声音，再试一次');
+  const id=newId(),n={id,text:'',at:new Date(me.t0).toISOString(),done:false,rec:{secs:Math.round(me.secs??(Date.now()-me.t0)/1000)}},clip={id,buf:await blob.arrayBuffer(),type:blob.type};
+  if(!await save(n,clip))toast('录音没存上，点右边再存一次',()=>save(n,clip));
+}
+$('draft').value=ls.get('draft');
+$('draft').oninput=()=>{$('save').disabled=!$('draft').value.trim();ls.set('draft',$('draft').value)};
+$('save').onclick=async()=>{
+  if(rec)return stopRec(true);
+  const text=$('draft').value.trim();if(!text)return;
+  $('draft').value='';$('save').disabled=true;$('draft').focus();
+  if(await save({id:newId(),text,at:new Date().toISOString(),done:false}))ls.set('draft',$('draft').value);
+  else{$('draft').value=text+($('draft').value?'\n'+$('draft').value:'');$('save').disabled=false}
+};
+$('draft').onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('save').click()};
+$('mic').onclick=startRec;$('drop').onclick=()=>stopRec(false);
+$('audio').onended=()=>{playing=null;render()};
+const cur=()=>notes.find(n=>n.id===editing);
+$('cancel').onclick=()=>$('sheet').close();
+$('del').onclick=()=>{const n=cur();$('sheet').close();if(n)remove(n)};
+$('ok').onclick=()=>{const n=cur(),text=$('edit').value.trim();$('sheet').close();if(!n)return;if(!text&&!n.rec)return remove(n);if(text!==n.text)save({...n,text})};
+$('undo').onclick=()=>{$('toast').hidden=true;undoFn?.();undoFn=null};
+const look=on=>{$('find').hidden=!on;$('look').setAttribute('aria-expanded',on);if(on)$('q').focus();else{$('q').value='';$('past').open=false}render()};
+$('look').onclick=()=>look($('find').hidden);$('unlook').onclick=()=>look(false);$('q').oninput=render;
+
+// Backup: one JSON file, recordings included as base64. It is prepared when the box opens, because sharing must start straight from the tap.
+let pack=null;
+const b64=buf=>new Promise(ok=>{const f=new FileReader();f.onload=()=>ok(f.result.slice(f.result.indexOf('base64,')+7));f.readAsDataURL(new Blob([buf]))});
+$('bak').onclick=async()=>{
+  const t=ls.get('backup');pack=null;$('out').disabled=true;
+  $('when').textContent=t?'上次备份：'+dayName(new Date(t)):'还没备份过。删掉桌面图标或换手机，内容就没了。';
+  $('box').showModal();
+  try{
+    const clips=[];for(const c of await tx('readonly',(a,c)=>c.getAll()))clips.push({id:c.id,type:c.type,data:await b64(c.buf)});
+    const d=new Date();
+    pack=new File([JSON.stringify({app:'suishouji',v:1,notes,clips})],'随手记备份-'+d.getFullYear()+pad(d.getMonth()+1)+pad(d.getDate())+'.json',{type:'application/json'});
+    $('out').disabled=false;
+  }catch{toast('备份没准备好，关掉再试一次')}
+};
+$('shut').onclick=()=>$('box').close();
+$('out').onclick=async()=>{
+  try{
+    if(/iPhone|iPad|Android/.test(navigator.userAgent)&&navigator.canShare?.({files:[pack]}))await navigator.share({files:[pack]});
+    else{const a=document.createElement('a');a.href=URL.createObjectURL(pack);a.download=pack.name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),60000)}
+    ls.set('backup',new Date().toISOString());$('box').close();toast('备份好了');
+  }catch(e){if(e.name!=='AbortError')toast('没存出去，再试一次')}
+};
+$('in').onclick=()=>$('file').click();
+$('file').onchange=async()=>{
+  const f=$('file').files[0];$('file').value='';if(!f)return;
+  try{
+    const j=JSON.parse(await f.text());if(j.app!=='suishouji'||!Array.isArray(j.notes))throw 0;
+    const have=new Set(notes.map(n=>n.id)),add=j.notes.filter(n=>n&&typeof n.id==='string'&&!have.has(n.id)&&!isNaN(new Date(n.at))).map(n=>({id:n.id,text:String(n.text??''),at:new Date(n.at).toISOString(),done:!!n.done,...(n.rec&&{rec:{secs:+n.rec.secs||0}})}));
+    const ids=new Set(add.map(n=>n.id)),clips=(j.clips||[]).filter(c=>ids.has(c.id)).map(c=>({id:c.id,type:String(c.type),buf:Uint8Array.from(atob(c.data),x=>x.charCodeAt(0)).buffer}));
+    await tx('readwrite',(a,c)=>{add.forEach(n=>a.put(n));clips.forEach(x=>c.put(x))});
+    notes=notes.concat(add);sort();render();$('box').close();toast('找回 '+add.length+' 条');
+  }catch{$('box').close();toast('这个文件不是随手记的备份')}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRec(true);else if(ready)render()});
+const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+$('install').hidden=app||!/iPhone|iPad/.test(navigator.userAgent);
+$('save').disabled=!$('draft').value.trim();$('state').textContent='';
+tx('readonly',a=>a.getAll()).then(r=>{notes=notes.concat(r.filter(x=>!notes.some(n=>n.id===x.id)));sort();ready=true;navigator.storage?.persist?.().catch(()=>{})}).catch(()=>{broken=true}).finally(render);
+if('serviceWorker'in navigator&&location.protocol!=='file:')navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
+</body>
+</html>
