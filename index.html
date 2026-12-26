@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>随手记</title>
-<meta name="description" content="随手记：打开就能写、能录音的便签，内容只存在你自己的手机里。">
+<meta name="description" content="随手记：打开就能写的便签，内容只存在你自己的手机里。">
 <meta name="robots" content="noindex">
 <meta name="theme-color" content="#ffd93b" media="(prefers-color-scheme:light)">
 <meta name="theme-color" content="#3a3000" media="(prefers-color-scheme:dark)">
@@ -47,12 +47,6 @@ h1{font-size:24px;line-height:1.1;margin:0;flex:1}
 #save{width:60px;height:60px;background:var(--ink);color:var(--bg)}
 #save:disabled{opacity:.3;cursor:default}
 #state{flex:1}
-#mic{width:60px;height:60px;border:2.5px solid var(--ink)}
-#mic svg{width:28px;height:28px}
-#drop{width:60px;height:60px}
-#live{margin:0;min-height:128px;display:flex;align-items:center;justify-content:center;gap:16px;font-size:52px;line-height:1;font-variant-numeric:tabular-nums}
-#live i{width:20px;height:20px;border-radius:50%;background:var(--hot);animation:beat 1.2s infinite}
-@keyframes beat{50%{opacity:.25}}
 #save svg{width:30px;height:30px;stroke-width:2.6}
 </style>
 <header>
@@ -64,8 +58,7 @@ h1{font-size:24px;line-height:1.1;margin:0;flex:1}
 <div id="find" hidden><input id="q" type="text" placeholder="找一找" aria-label="搜索" enterkeyhint="search"><button id="unlook" aria-label="关闭搜索"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
 <section id="pad">
 <textarea id="draft" placeholder="想到什么，先记下来" aria-label="记一条" maxlength="20000"></textarea>
-<p id="live" hidden><i></i><span id="clock" role="timer">0:00</span></p>
-<div><span id="state" role="status">正在打开…</span><button id="mic" aria-label="录音" title="录音"><svg viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></button><button id="drop" aria-label="这段不要了" title="这段不要了" hidden><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></svg></button><button id="save" aria-label="记下" title="记下" disabled><svg viewBox="0 0 24 24"><path d="M5 12.5l5 5L19.5 7"/></svg></button></div>
+<div><span id="state" role="status">正在打开…</span><button id="save" aria-label="记下" title="记下" disabled><svg viewBox="0 0 24 24"><path d="M5 12.5l5 5L19.5 7"/></svg></button></div>
 </section>
 
 <style>
@@ -134,7 +127,7 @@ const tx=async(mode,fn)=>{
   const go=async()=>{const t=(await open()).transaction(['notes','clips'],mode);return new Promise((ok,no)=>{const q=fn(t.objectStore('notes'),t.objectStore('clips'));t.oncomplete=()=>ok(q?.result);t.onabort=t.onerror=()=>no(t.error)})};
   try{return await go()}catch(e){if(e?.name!=='InvalidStateError')throw e;dbp=null;return go()}
 };
-let notes=[],ready=false,broken=false,rec=null,playing=null,editing=null,undoFn=null,toastT;
+let notes=[],ready=false,broken=false,playing=null,editing=null,undoFn=null,toastT;
 const urls={};
 const dayKey=d=>d.getFullYear()+'-'+d.getMonth()+'-'+d.getDate();
 const dayName=d=>{
@@ -192,7 +185,7 @@ function render(){
   if(q&&done.length)$('past').open=true;
   $('empty').hidden=!!left.length||!ready;
   $('empty').textContent=q?(done.length?'':'没找到'):notes.length?'都办完了':'还没有记东西';
-  if(!rec){
+  {
     const c=notes.filter(n=>!n.done).length;
     $('state').className=broken?'bad':'';
     $('state').textContent=broken?'这个浏览器存不了东西，别在无痕窗口里用':c?'还有 '+c+' 条没办':'';
@@ -210,53 +203,15 @@ async function play(n){
   a.src=urls[n.id];playing=n.id;render();
   a.play().catch(e=>{if(playing===n.id)playing=null;render();if(e.name==='NotAllowedError')toast('好了，再点一下就能听');else if(e.name!=='AbortError')toast('这台设备放不了这段')});
 }
-const recUI=on=>{
-  $('draft').hidden=$('mic').hidden=on;$('live').hidden=$('drop').hidden=!on;
-  if(on){$('state').className='';$('state').textContent='正在录'}
-  $('save').disabled=!on&&!$('draft').value.trim();
-};
-async function startRec(){
-  if(rec||$('mic').disabled)return;
-  $('mic').disabled=true;$('audio').pause();playing=null;
-  let stream;
-  try{
-    stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    const type=['audio/mp4;codecs=mp4a.40.2','audio/webm;codecs=opus','audio/mp4'].find(t=>MediaRecorder.isTypeSupported(t));
-    const m=new MediaRecorder(stream,{...(type&&{mimeType:type}),audioBitsPerSecond:32000}),me={m,parts:[],t0:Date.now(),keep:true};
-    m.ondataavailable=e=>{if(e.data.size)me.parts.push(e.data)};
-    m.onstop=()=>finish(me,stream);
-    stream.getTracks()[0].onended=()=>stopRec(true);
-    m.start(1000);rec=me;$('clock').textContent='0:00';recUI(true);
-    me.tick=setInterval(()=>{const s=(Date.now()-me.t0)/1000;$('clock').textContent=mmss(Math.floor(s));if(s>=1800)stopRec(true)},250);
-    navigator.wakeLock?.request('screen').then(l=>{if(rec===me)me.lock=l;else l.release()}).catch(()=>{});
-  }catch(e){
-    stream?.getTracks().forEach(t=>t.stop());
-    toast(e.name==='NotFoundError'?'没找到麦克风':e.name==='NotAllowedError'?'没有麦克风权限，请允许后再点一次':'这里录不了音');
-  }
-  $('mic').disabled=false;
-}
-function stopRec(keep){if(!rec)return;rec.keep=keep;rec.secs??=(Date.now()-rec.t0)/1000;clearInterval(rec.tick);if(rec.m.state!=='inactive')rec.m.stop()}
-async function finish(me,stream){
-  clearInterval(me.tick);stream.getTracks().forEach(t=>t.stop());me.lock?.release().catch(()=>{});
-  if(rec===me)rec=null;
-  recUI(false);render();
-  if(!me.keep)return;
-  const blob=new Blob(me.parts,{type:me.m.mimeType||me.parts[0]?.type||'audio/mp4'});
-  if(!blob.size)return toast('没录到声音，再试一次');
-  const id=newId(),n={id,text:'',at:new Date(me.t0).toISOString(),done:false,rec:{secs:Math.round(me.secs??(Date.now()-me.t0)/1000)}},clip={id,buf:await blob.arrayBuffer(),type:blob.type};
-  if(!await save(n,clip))toast('录音没存上，点右边再存一次',()=>save(n,clip));
-}
 $('draft').value=ls.get('draft');
 $('draft').oninput=()=>{$('save').disabled=!$('draft').value.trim();ls.set('draft',$('draft').value)};
 $('save').onclick=async()=>{
-  if(rec)return stopRec(true);
   const text=$('draft').value.trim();if(!text)return;
   $('draft').value='';$('save').disabled=true;$('draft').focus();
   if(await save({id:newId(),text,at:new Date().toISOString(),done:false}))ls.set('draft',$('draft').value);
   else{$('draft').value=text+($('draft').value?'\n'+$('draft').value:'');$('save').disabled=false}
 };
 $('draft').onkeydown=e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey))$('save').click()};
-$('mic').onclick=startRec;$('drop').onclick=()=>stopRec(false);
 $('audio').onended=()=>{playing=null;render()};
 const cur=()=>notes.find(n=>n.id===editing);
 $('cancel').onclick=()=>$('sheet').close();
@@ -299,7 +254,7 @@ $('file').onchange=async()=>{
     notes=notes.concat(add);sort();render();$('box').close();toast('找回 '+add.length+' 条');
   }catch{$('box').close();toast('这个文件不是随手记的备份')}
 };
-document.addEventListener('visibilitychange',()=>{if(document.hidden)stopRec(true);else if(ready)render()});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&ready)render()});
 const app=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
 $('install').hidden=app||!/iPhone|iPad/.test(navigator.userAgent);
 $('save').disabled=!$('draft').value.trim();$('state').textContent='';
